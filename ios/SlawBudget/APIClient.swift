@@ -60,7 +60,7 @@ final class APIClient {
         mime: String,
         fields: [String: String] = [:]
     ) async throws -> T {
-        let boundary = "FamilyApp-\(UUID().uuidString)"
+        let boundary = "SlawBudget-\(UUID().uuidString)"
         var body = Data()
         for (key, value) in fields {
             body.append(Data("--\(boundary)\r\n".utf8))
@@ -77,7 +77,7 @@ final class APIClient {
     }
 
     func postForm<T: Decodable>(_ path: String, fields: [String: String]) async throws -> T {
-        let boundary = "FamilyApp-\(UUID().uuidString)"
+        let boundary = "SlawBudget-\(UUID().uuidString)"
         var body = Data()
         for (key, value) in fields {
             body.append(Data("--\(boundary)\r\n".utf8))
@@ -90,7 +90,7 @@ final class APIClient {
     }
 
     func uploadForm<T: Decodable>(_ path: String, fields: [String: String], fileField: String, filename: String, data fileData: Data, mime: String) async throws -> T {
-        let boundary = "FamilyApp-\(UUID().uuidString)"
+        let boundary = "SlawBudget-\(UUID().uuidString)"
         var body = Data()
         for (key, value) in fields {
             body.append(Data("--\(boundary)\r\n".utf8))

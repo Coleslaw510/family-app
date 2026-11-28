@@ -22,11 +22,11 @@ struct OnboardingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Family App")
+                    Text("Slaw Budget")
                         .font(.system(size: 32, weight: .heavy))
                         .tracking(-0.7)
                         .foregroundStyle(Theme.text)
-                    Text("A private place for the two of you. Budget, dates, chores, and the next trip.")
+                    Text("A private budget for your household. Track spending, bills, income, and every account.")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -59,7 +59,7 @@ struct OnboardingView: View {
                     LabeledInput(title: "Server", text: $server, keyboard: .URL, autocap: .never)
                     LabeledInput(title: "Your name", text: $name, autocap: .words)
                     if mode == .create {
-                        LabeledInput(title: "Family name", text: $familyName, autocap: .words)
+                        LabeledInput(title: "Budget name", text: $familyName, autocap: .words)
                     }
                     if mode == .join {
                         LabeledInput(title: "Join code", text: $code, autocap: .characters)
@@ -67,22 +67,22 @@ struct OnboardingView: View {
                 }
             }
             if mode == .choose {
-                PrimaryButton(title: "Create family", system: "plus") { beginCreate() }
+                PrimaryButton(title: "Create budget", system: "plus") { beginCreate() }
                 OutlineButton(title: "Join with a code", system: "person.badge.plus") { mode = .join }
             } else if mode == .create {
-                PrimaryButton(title: working ? "Creating…" : "Create family") { Task { await create() } }
+                PrimaryButton(title: working ? "Creating…" : "Create budget") { Task { await create() } }
                     .disabled(working)
                 Button("Back") { mode = .choose; error = nil }
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.muted)
             } else {
-                PrimaryButton(title: working ? "Joining…" : "Join family") { Task { await join() } }
+                PrimaryButton(title: working ? "Joining…" : "Join budget") { Task { await join() } }
                     .disabled(working)
                 Button("Back") { mode = .choose; error = nil }
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.muted)
             }
-            Text("The join code is single-use and expires in a day. Only people with a code can see your family.")
+            Text("The join code is single-use and expires in a day. Only people with a code can see your budget.")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Theme.soft)
         }
@@ -98,7 +98,7 @@ struct OnboardingView: View {
                         .tracking(4)
                         .foregroundStyle(Theme.navy)
                         .textSelection(.enabled)
-                    Text("Share this once with your partner. It expires in 24 hours and works a single time.")
+                    Text("Share this once with your household. It expires in 24 hours and works a single time.")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Theme.muted)
                 }
@@ -121,7 +121,7 @@ struct OnboardingView: View {
             return
         }
         if familyName.trimmingCharacters(in: .whitespaces).isEmpty {
-            familyName = "\(trimmed.split(separator: " ").first.map(String.init) ?? trimmed)'s family"
+            familyName = "\(trimmed.split(separator: " ").first.map(String.init) ?? trimmed)'s budget"
         }
         mode = .create
     }

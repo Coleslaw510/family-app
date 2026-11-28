@@ -8,7 +8,6 @@ struct SettingsView: View {
     @State private var server = ""
     @State private var code: String?
     @State private var showCode = false
-    @State private var integrations: IntegrationsStatus?
     @State private var simplefin: SimpleFINStatus?
     @State private var setupToken = ""
     @State private var simplefinBusy = false
@@ -21,10 +20,10 @@ struct SettingsView: View {
                 Section("Profile") {
                     TextField("Your name", text: $name)
                         .textInputAutocapitalization(.words)
-                    TextField("Family name", text: $familyName)
+                    TextField("Budget name", text: $familyName)
                         .textInputAutocapitalization(.words)
                     Button("Save names") {
-                        Task { await app.saveProfile(name: name, familyName: familyName) }
+                        Task { await app.saveProfile(name: name, budgetName: familyName) }
                     }
                 }
 
@@ -56,39 +55,9 @@ struct SettingsView: View {
                         Label("Create new join code", systemImage: "person.badge.plus")
                     }
                 } header: {
-                    Text("Family")
+                    Text("Household")
                 } footer: {
-                    Text("Join codes expire in 24 hours and can be used once.")
-                }
-
-                Section {
-                    statusRow("Gemini", on: integrations?.geminiConfigured == true)
-                    statusRow("RentCast", on: integrations?.rentcastActive == true)
-                    if (integrations?.feeds ?? []).isEmpty {
-                        LabeledContent("Calendar feeds", value: "None yet")
-                    } else {
-                        ForEach(integrations?.feeds ?? []) { feed in
-                            HStack(spacing: 10) {
-                                Circle()
-                                    .fill(Color(hexString: feed.color))
-                                    .frame(width: 9, height: 9)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(feed.name)
-                                    Text(feed.urlMasked)
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                                Spacer(minLength: 8)
-                                Text("\(feed.eventCount)")
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                } header: {
-                    Text("Integrations")
-                } footer: {
-                    Text("Keys stay on the server. This screen only shows whether they are configured.")
+                    Text("Join codes expire in 24 hours and can be used once. Everyone shares the same budget.")
                 }
 
                 Section {
@@ -166,7 +135,6 @@ struct SettingsView: View {
                 server = app.serverURL
             }
             .task {
-                integrations = try? await app.api.get("/v1/integrations")
                 await loadSimpleFIN()
             }
             .alert("Join code", isPresented: $showCode) {
@@ -183,15 +151,6 @@ struct SettingsView: View {
             } message: {
                 Text("The saved server credential will be deleted. Previously imported transactions will remain in your budget.")
             }
-        }
-    }
-
-    private func statusRow(_ title: String, on: Bool) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            Text(on ? "Configured" : "Not configured")
-                .foregroundStyle(on ? Theme.good : Theme.muted)
         }
     }
 

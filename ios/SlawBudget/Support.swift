@@ -213,7 +213,7 @@ enum Dates {
 }
 
 enum KeychainStore {
-    private static let service = "com.colemcclintock.familyapp"
+    private static let service = "com.colemcclintock.slawbudget"
     private static let account = "session"
 
     static func save(_ token: String) {

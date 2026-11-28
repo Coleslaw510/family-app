@@ -3,12 +3,11 @@ services:
     build: ./server
     restart: unless-stopped
     env_file:
-      - path: ${FAMILY_APP_SECRETS:-/home/ubuntu/.config/family-app/secrets.env}
+      - path: ${SLAW_BUDGET_SECRETS:-/home/ubuntu/.config/slaw-budget/secrets.env}
         required: false
     environment:
       PORT: "8000"
-      DB_PATH: /data/family.db
-      FEED_POLL_SECONDS: "900"
+      DB_PATH: /data/slaw-budget.db
       JOIN_CODE_TTL_HOURS: "24"
       JOIN_MAX_ATTEMPTS: "8"
       JOIN_WINDOW_SECONDS: "900"
@@ -16,7 +15,7 @@ services:
       CREATE_WINDOW_SECONDS: "3600"
       SESSION_DAYS: "400"
     volumes:
-      - family-data:/data
+      - slaw-budget-data:/data
     ports:
       - "8000:8000"
     healthcheck:
@@ -40,6 +39,6 @@ services:
       - app
 
 volumes:
-  family-data:
+  slaw-budget-data:
   caddy-data:
   caddy-config:

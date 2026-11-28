@@ -13,26 +13,14 @@ final class AppModel: ObservableObject {
     @Published var family: Family?
     @Published var member: Member?
     @Published var members: [Member] = []
-    @Published var dashboard: Dashboard?
     @Published var budget: BudgetSnapshot?
     @Published var budgetMonth: String
-    @Published var marriage: MarriageBundle?
-    @Published var household: Household?
-    @Published var events: [FamilyEvent] = []
-    @Published var trips: [Trip] = []
-    @Published var food: FoodBundle?
-    @Published var mortgage: MortgageSnapshot?
-    @Published var foodMemberId: String?
     @Published var lastSynced: Date?
     @Published var banner: String?
-    @Published var celebration: Celebration?
-    @Published var tab: AppTab = .home
-    @Published var moreSection: AppTab = .marriage
-    @Published var openLoveNote = false
 
     let api = APIClient()
-    private var token: String?
-    private var poll: Timer?
+    var token: String?
+    var poll: Timer?
     private var refreshTask: Task<Void, Never>?
 
     init() {
@@ -108,18 +96,18 @@ final class AppModel: ObservableObject {
     func updateServer(_ url: String) {
         let next = normalized(url)
         guard next != serverURL else { return }
+        signOut()
         serverURL = next
         UserDefaults.standard.set(next, forKey: "serverURL")
         api.baseURL = next
-        signOut()
         banner = "Server changed. Sign in on this server."
     }
 
-    func saveProfile(name: String, familyName: String) async {
+    func saveProfile(name: String, budgetName: String) async {
         do {
             let me: MeResponse = try await api.patch("/v1/me", body: NameBody(name: name))
             apply(me)
-            let family: MeResponse = try await api.patch("/v1/family", body: NameBody(name: familyName))
+            let family: MeResponse = try await api.patch("/v1/family", body: NameBody(name: budgetName))
             apply(family)
             banner = "Saved."
             await refreshAll(silent: true)
@@ -138,16 +126,12 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Pull-to-refresh entry point. SwiftUI cancels a `.refreshable` task as soon as the screen
-    /// re-renders (which our own data updates cause), so the work runs in its own task that the
-    /// gesture only waits on. A cancelled refresh is never reported as an error.
+    /// SwiftUI cancels a `.refreshable` task when the screen redraws, so the work runs in its own task.
     func pullToRefresh() async {
         await Task { await self.refreshAll() }.value
     }
 
     func refreshAll(silent: Bool = false) async {
-        // Let an in-flight refresh finish first so two refreshes never race each other,
-        // then load fresh data (the earlier one may predate a change the user just made).
         while let running = refreshTask {
             await running.value
         }
@@ -162,29 +146,11 @@ final class AppModel: ObservableObject {
             let today = Dates.isoDay(Date())
             let month = budgetMonth
             let api = self.api
-            async let dashCall: Dashboard = api.get("/v1/dashboard?today=\(today)")
+            async let meCall: MeResponse = api.get("/v1/me")
             async let budgetCall: BudgetSnapshot = api.get("/v1/budget?month=\(month)&today=\(today)")
-            async let marriageCall: MarriageBundle = api.get("/v1/marriage")
-            async let householdCall: Household = api.get("/v1/household")
-            async let eventCall: EventList = api.get("/v1/events")
-            async let tripCall: TripList = api.get("/v1/trips")
-            async let foodCall: FoodBundle = api.get("/v1/food?day=\(today)")
-            async let mortgageCall: MortgageSnapshot = api.get("/v1/mortgage?today=\(today)")
-            let (dash, budgetData, marriageData, householdData, eventList, tripList, foodData, mortgageData) =
-                try await (dashCall, budgetCall, marriageCall, householdCall, eventCall, tripCall, foodCall, mortgageCall)
-            // Publish everything in one go so the screen redraws once, after all calls finish.
-            dashboard = dash
-            family = dash.family
-            member = dash.member
-            members = dash.members
+            let (me, budgetData) = try await (meCall, budgetCall)
+            apply(me)
             if month == budgetMonth { budget = budgetData }
-            marriage = marriageData
-            household = householdData
-            events = eventList.events
-            trips = tripList.trips
-            food = foodData
-            mortgage = mortgageData
-            if foodMemberId == nil { foodMemberId = dash.member.id }
             lastSynced = Date()
             banner = nil
         } catch {
@@ -212,37 +178,6 @@ final class AppModel: ObservableObject {
         await loadBudget()
     }
 
-    func toggleChore(id: String, done: Bool, expectedDueOn: String? = nil) async {
-        do {
-            let _: JSONAck = try await api.patch(
-                "/v1/chores/\(id)",
-                body: ChorePatchBody(done: done, expectedDueOn: done ? expectedDueOn : nil)
-            )
-            Haptics.tap()
-            await refreshAll(silent: true)
-        } catch {
-            handle(error)
-        }
-    }
-
-    func toggleGrocery(id: String, done: Bool) async {
-        do {
-            let _: JSONAck = try await api.patch("/v1/notes/\(id)", body: NotePatchBody(done: done))
-            await refreshAll(silent: true)
-        } catch {
-            handle(error)
-        }
-    }
-
-    func togglePacking(id: String, done: Bool) async {
-        do {
-            let _: JSONAck = try await api.patch("/v1/packing/\(id)", body: DoneTitleBody(done: done))
-            await refreshAll(silent: true)
-        } catch {
-            handle(error)
-        }
-    }
-
     func suggestBudgets() async {
         do {
             let result: SuggestResult = try await api.post(
@@ -266,79 +201,5 @@ final class AppModel: ObservableObject {
             handle(error)
             return nil
         }
-    }
-
-    private func store(_ session: SessionResponse) {
-        token = session.token
-        api.token = session.token
-        KeychainStore.save(session.token)
-        let url = normalized(serverURL)
-        serverURL = url
-        api.baseURL = url
-        UserDefaults.standard.set(url, forKey: "serverURL")
-        family = session.family
-        member = session.member
-        members = session.members
-    }
-
-    private func apply(_ me: MeResponse) {
-        family = me.family
-        member = me.member
-        members = me.members
-    }
-
-    private func clearData() {
-        family = nil
-        member = nil
-        members = []
-        dashboard = nil
-        budget = nil
-        marriage = nil
-        household = nil
-        events = []
-        trips = []
-        food = nil
-        mortgage = nil
-        foodMemberId = nil
-        lastSynced = nil
-        celebration = nil
-        tab = .home
-        moreSection = .marriage
-    }
-
-    /// Show an error from a screen action. Cancelled requests stay silent.
-    func report(_ error: Error) {
-        handle(error)
-    }
-
-    private func handle(_ error: Error) {
-        if error.isCancellation { return }
-        if let apiError = error as? APIError, apiError.unauthorized {
-            signOut()
-            banner = apiError.message
-            return
-        }
-        banner = (error as? LocalizedError)?.errorDescription ?? "Something went wrong."
-    }
-
-    private func normalized(_ url: String) -> String {
-        var value = url.trimmingCharacters(in: .whitespacesAndNewlines)
-        while value.hasSuffix("/") { value.removeLast() }
-        if !value.contains("://") { value = "https://" + value }
-        return value
-    }
-
-    private func startPolling() {
-        stopPolling()
-        poll = Timer.scheduledTimer(withTimeInterval: 45, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                await self?.refreshAll(silent: true)
-            }
-        }
-    }
-
-    private func stopPolling() {
-        poll?.invalidate()
-        poll = nil
     }
 }

@@ -14,8 +14,7 @@ enum BudgetSheet: Identifiable {
     case importer
     case categories
     case categoryTransactions(CategorySpend)
-    case mortgage
-    case ask
+    case rules
     case settings
 
     var id: String {
@@ -32,8 +31,7 @@ enum BudgetSheet: Identifiable {
         case .importer: return "import"
         case .categories: return "categories"
         case .categoryTransactions(let category): return "category-transactions-\(category.id)"
-        case .mortgage: return "mortgage"
-        case .ask: return "ask"
+        case .rules: return "rules"
         case .settings: return "settings"
         }
     }
@@ -60,16 +58,6 @@ struct BudgetView: View {
                         income(snapshot)
                         history(snapshot)
                 baseline(snapshot)
-                Button { sheet = .mortgage } label: {
-                    Text("Mortgage and home value")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(Theme.accent2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Theme.line, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
                 bills(snapshot)
                         transactions(snapshot)
                         accounts(snapshot)
@@ -114,11 +102,12 @@ struct BudgetView: View {
     private func header(_ snapshot: BudgetSnapshot?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Budget")
+                Text("Slaw Budget")
                     .font(.system(size: 28, weight: .heavy))
                     .tracking(-0.7)
                 Spacer()
                 PacePill(pace: snapshot?.pace ?? "no_budget")
+                TintedIconButton(system: "wand.and.stars", title: "Transaction rules") { sheet = .rules }
                 GearButton { sheet = .settings }
             }
             HStack {
@@ -350,15 +339,6 @@ struct BudgetView: View {
                         }
                     }
                 }
-                Text(snapshot.placeholders.ai)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.soft)
-                Button { sheet = .ask } label: {
-                    Text("Ask Gemini")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Theme.accent2)
-                }
-                .buttonStyle(.plain)
             }
         }
     }
@@ -753,10 +733,8 @@ struct BudgetView: View {
             CategoryManagerView()
         case .categoryTransactions(let category):
             CategoryTransactionsView(category: category, month: app.budgetMonth)
-        case .mortgage:
-            MortgageView()
-        case .ask:
-            AskInsightView()
+        case .rules:
+            TransactionRulesView()
         case .settings:
             SettingsView()
         }

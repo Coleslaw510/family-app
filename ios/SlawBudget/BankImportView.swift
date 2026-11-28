@@ -20,7 +20,7 @@ struct BankImportView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Upload a bank or card export. CSV and Excel (.xlsx) are read on the server. Columns are guessed, then you confirm them. Rows already in the family ledger are skipped.")
+                    Text("Upload a bank or card export. CSV and Excel (.xlsx) are read on the server. Columns are guessed, then you confirm them. Rows already in the ledger are skipped.")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Theme.muted)
                     OutlineButton(title: "Choose CSV or Excel", system: "square.and.arrow.down") { picking = true }

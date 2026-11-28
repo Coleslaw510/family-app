@@ -53,6 +53,7 @@ struct TransactionEditor: View {
     @State private var note = ""
     @State private var working = false
     @State private var error: String?
+    @State private var showRuleEditor = false
 
     var body: some View {
         EditorChrome(title: existing == nil ? "Add transaction" : "Edit transaction", working: working, error: error, onSave: { Task { await save() } }) {
@@ -84,12 +85,29 @@ struct TransactionEditor: View {
                 }
             }
             LabeledInput(title: "Note", text: $note)
+            let trimmedMerchant = merchant.trimmingCharacters(in: .whitespaces)
+            if !trimmedMerchant.isEmpty {
+                Button {
+                    showRuleEditor = true
+                } label: {
+                    Label("Always categorize \"\(trimmedMerchant)\"", systemImage: "wand.and.stars")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+            }
             if existing != nil {
                 Button("Delete transaction", role: .destructive) { Task { await remove() } }
                     .font(.system(size: 15, weight: .semibold))
             }
         }
         .onAppear(perform: load)
+        .sheet(isPresented: $showRuleEditor) {
+            TransactionRuleEditor(
+                existing: nil,
+                initialPattern: merchant.trimmingCharacters(in: .whitespaces),
+                initialKind: kind,
+                initialCategoryId: categoryId.isEmpty ? nil : categoryId
+            ) {}
+        }
     }
 
     private func load() {

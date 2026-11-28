@@ -1,4 +1,4 @@
-"""Shared, family-scoped transaction classification for bank and file imports."""
+"""Merchant rules that classify bank and file imports for one budget."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ DEFAULT_TRANSFER_PATTERNS = (
 
 
 def match_transaction_rule(conn, family_id: str, merchant: str, flow_direction: str):
-    """Return the most-specific applicable family rule, if one matches."""
+    """Return the most-specific applicable rule, if one matches."""
     rules = many(
         conn,
         """
@@ -40,6 +40,11 @@ def match_transaction_rule(conn, family_id: str, merchant: str, flow_direction: 
     lowered = merchant.casefold()
     for rule in rules:
         if rule["flow_direction"] not in {"any", flow_direction}:
+            continue
+        # An expense rule sorts money out; it must not turn a deposit into spending.
+        if rule["kind"] == "expense" and flow_direction != "outflow":
+            continue
+        if rule["kind"] == "income" and flow_direction != "inflow":
             continue
         if rule["pattern"].casefold() in lowered:
             return rule
@@ -65,21 +70,6 @@ def classify_transaction(
         return "transfer", None, "default:credit-card-payment"
 
     if kind == "expense":
-        legacy = many(
-            conn,
-            """
-            SELECT r.id, r.pattern, r.category_id
-            FROM category_rules r
-            JOIN categories c ON c.id = r.category_id AND c.family_id = r.family_id
-            WHERE r.family_id = ? AND c.archived = 0
-            ORDER BY length(r.pattern) DESC, r.created_at DESC, r.id DESC
-            """,
-            (family_id,),
-        )
-        for rule in legacy:
-            if rule["pattern"].casefold() in lowered:
-                return kind, rule["category_id"], f"legacy:{rule['id']}"
-
         for needles, category_name in DEFAULT_CATEGORIES:
             if any(needle in lowered for needle in needles):
                 category = one(
@@ -93,16 +83,36 @@ def classify_transaction(
     return kind, fallback_category_id, None
 
 
-def apply_rule_to_existing(conn, family_id: str, rule_id: str) -> int:
-    """Apply the winning current rule to existing rows; preserve each row's original flow."""
-    rule = one(
+def matching_transaction_count(
+    conn,
+    family_id: str,
+    pattern: str,
+    flow_direction: str,
+    kind: str | None = None,
+) -> int:
+    """Count transactions a rule would touch, so the app can warn before saving."""
+    rows = many(
         conn,
-        "SELECT * FROM transaction_rules WHERE id = ? AND family_id = ?",
-        (rule_id, family_id),
+        "SELECT direction, merchant FROM transactions WHERE family_id = ?",
+        (family_id,),
     )
-    if rule is None:
-        return 0
+    needle = pattern.casefold()
+    count = 0
+    for row in rows:
+        if needle not in row["merchant"].casefold():
+            continue
+        if flow_direction != "any" and row["direction"] != flow_direction:
+            continue
+        if kind == "expense" and row["direction"] != "outflow":
+            continue
+        if kind == "income" and row["direction"] != "inflow":
+            continue
+        count += 1
+    return count
 
+
+def _reclassify_matching(conn, family_id: str, pattern: str, flow_direction: str) -> int:
+    needle = pattern.casefold()
     rows = many(
         conn,
         "SELECT id, merchant, kind, category_id, direction FROM transactions WHERE family_id = ?",
@@ -110,15 +120,35 @@ def apply_rule_to_existing(conn, family_id: str, rule_id: str) -> int:
     )
     changed = 0
     for row in rows:
-        matched = match_transaction_rule(conn, family_id, row["merchant"], row["direction"])
-        if matched is None or matched["id"] != rule_id:
+        if needle not in row["merchant"].casefold():
             continue
-        category_id = matched["category_id"] if matched["kind"] == "expense" else None
-        if row["kind"] == matched["kind"] and row["category_id"] == category_id:
+        if flow_direction != "any" and row["direction"] != flow_direction:
+            continue
+        kind, category_id, _ = classify_transaction(
+            conn, family_id, row["merchant"], row["kind"], row["direction"]
+        )
+        if row["kind"] == kind and row["category_id"] == category_id:
             continue
         conn.execute(
             "UPDATE transactions SET kind = ?, category_id = ? WHERE id = ? AND family_id = ?",
-            (matched["kind"], category_id, row["id"], family_id),
+            (kind, category_id, row["id"], family_id),
         )
         changed += 1
     return changed
+
+
+def apply_rule_to_existing(conn, family_id: str, rule_id: str) -> int:
+    """Re-sort every transaction the rule matches, not only rows where it wins alone."""
+    rule = one(
+        conn,
+        "SELECT * FROM transaction_rules WHERE id = ? AND family_id = ?",
+        (rule_id, family_id),
+    )
+    if rule is None:
+        return 0
+    return _reclassify_matching(conn, family_id, rule["pattern"], rule["flow_direction"])
+
+
+def apply_pattern_to_existing(conn, family_id: str, pattern: str, flow_direction: str) -> int:
+    """Re-run classification for transactions under a pattern that just changed."""
+    return _reclassify_matching(conn, family_id, pattern, flow_direction)

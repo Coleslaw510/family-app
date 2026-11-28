@@ -7,7 +7,7 @@ venv/
 server/data/
 *.db
 ios/build/
-ios/FamilyApp.xcodeproj/
+ios/SlawBudget.xcodeproj/
 ios/*.ipa
 DerivedData/
 Payload/

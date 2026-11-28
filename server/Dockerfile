@@ -4,7 +4,7 @@ WORKDIR /srv
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=8000 \
-    DB_PATH=/data/family.db
+    DB_PATH=/data/slaw-budget.db
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
