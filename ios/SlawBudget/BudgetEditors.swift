@@ -537,7 +537,7 @@ struct ImportSheet: View {
                         Text("\(prepared.count) rows ready")
                             .font(.system(size: 13, weight: .bold))
                         ForEach(Array(prepared.prefix(3).enumerated()), id: \.offset) { _, row in
-                            Text("\(row.date) · \(row.merchant) · \(Money.format(row.amountCents))")
+                            Text(summary(row))
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(Theme.muted)
                         }
@@ -604,8 +604,14 @@ struct ImportSheet: View {
                 let value = row[categoryCol].trimmingCharacters(in: .whitespaces)
                 return value.isEmpty ? nil : value
             }()
-            return ImportRowBody(date: day, merchant: merchant, amountCents: parsed.cents, category: category, kind: parsed.kind)
+            return ImportRowBody(date: day, merchant: merchant, amountCents: parsed.cents, kind: parsed.kind, category: category)
         }
+    }
+
+    private func summary(_ row: ImportRowBody) -> String {
+        var parts = [row.date ?? "", row.merchant ?? ""]
+        if let cents = row.amountCents { parts.append(Money.format(cents)) }
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func columnPicker(_ title: String, selection: Binding<Int>, allowNone: Bool = false) -> some View {
